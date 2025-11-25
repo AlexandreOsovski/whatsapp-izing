@@ -9,6 +9,7 @@ npm install
 
 ### Start the app in development mode (hot-code reloading, error reporting, etc.)
 ```bash
+export NODE_OPTIONS=--openssl-legacy-provider
 quasar dev
 ```
 

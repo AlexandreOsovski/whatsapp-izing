@@ -7,6 +7,7 @@ import Whatsapp from "../models/Whatsapp";
 import { logger } from "../utils/logger";
 import SyncUnreadMessagesWbot from "../services/WbotServices/SyncUnreadMessagesWbot";
 import AppError from "../errors/AppError";
+import { Session } from "@sentry/hub";
 
 interface Session extends Client {
   id: number;
@@ -83,21 +84,26 @@ const args: string[] = process.env.CHROME_ARGS
 args.unshift(`--user-agent=${DefaultOptions.userAgent}`);
 
 export const initWbot = async (whatsapp: Whatsapp): Promise<Session> => {
+  console.log("=== INIT WBOT START ===");
   return new Promise((resolve, reject) => {
     try {
+      console.log("Pegando IO...");
       const io = getIO();
       const sessionName = whatsapp.name;
       const { tenantId } = whatsapp;
+      console.log("SessionName:", sessionName, "TenantId:", tenantId);
+
       let sessionCfg;
       if (whatsapp?.session) {
         sessionCfg = JSON.parse(whatsapp.session);
+        console.log("Session config carregada:", sessionCfg);
       }
 
+      console.log("Criando Client WBot...");
       const wbot = new Client({
         authStrategy: new LocalAuth({ clientId: `wbot-${whatsapp.id}` }),
         takeoverOnConflict: true,
         puppeteer: {
-          // headless: false,
           executablePath: process.env.CHROME_BIN || undefined,
           args
         },
@@ -110,21 +116,23 @@ export const initWbot = async (whatsapp: Whatsapp): Promise<Session> => {
         qrMaxRetries: 5
       }) as Session;
 
+      console.log("WBot criado:", wbot);
       wbot.id = whatsapp.id;
 
+      console.log("Inicializando WBot...");
       wbot.initialize();
 
       wbot.on("qr", async qr => {
+        console.log("Evento QR recebido!");
         if (whatsapp.status === "CONNECTED") return;
-        logger.info(
-          `Session QR CODE: ${sessionName}-ID: ${whatsapp.id}-${whatsapp.status}`
-        );
+        console.log(`QR Code gerado para ${sessionName}:`, qr);
 
         await whatsapp.update({ qrcode: qr, status: "qrcode", retries: 0 });
         const sessionIndex = sessions.findIndex(s => s.id === whatsapp.id);
         if (sessionIndex === -1) {
           wbot.id = whatsapp.id;
           sessions.push(wbot);
+          console.log("WBot adicionado à sessão.");
         }
 
         io.emit(`${tenantId}:whatsappSession`, {
@@ -134,18 +142,18 @@ export const initWbot = async (whatsapp: Whatsapp): Promise<Session> => {
       });
 
       wbot.on("authenticated", async () => {
-        logger.info(`Session: ${sessionName} AUTHENTICATED`);
+        console.log(`Session ${sessionName} autenticada com sucesso!`);
       });
 
       wbot.on("auth_failure", async msg => {
-        logger.error(
-          `Session: ${sessionName}-AUTHENTICATION FAILURE :: ${msg}`
-        );
+        console.log(`Falha na autenticação da session ${sessionName}:`, msg);
+
         if (whatsapp.retries > 1) {
           await whatsapp.update({
             retries: 0,
             session: ""
           });
+          console.log("Retries resetados para 0.");
         }
 
         const retry = whatsapp.retries;
@@ -158,20 +166,23 @@ export const initWbot = async (whatsapp: Whatsapp): Promise<Session> => {
           action: "update",
           session: whatsapp
         });
-        reject(new Error("Error starting whatsapp session."));
+
+        reject(new Error("Erro ao iniciar sessão WhatsApp."));
       });
 
       wbot.on("ready", async () => {
-        logger.info(`Session: ${sessionName}-READY`);
+        console.log(`Session ${sessionName} pronta!`);
 
         const info: any = wbot?.info;
         const wbotVersion = await wbot.getWWebVersion();
         const wbotBrowser = await wbot.pupBrowser?.version();
+        console.log("Info WBot:", { info, wbotVersion, wbotBrowser });
+
         await whatsapp.update({
           status: "CONNECTED",
           qrcode: "",
           retries: 0,
-          number: wbot?.info?.wid?.user, // || wbot?.info?.me?.user,
+          number: wbot?.info?.wid?.user,
           phone: {
             ...(info || {}),
             wbotVersion,
@@ -193,14 +204,20 @@ export const initWbot = async (whatsapp: Whatsapp): Promise<Session> => {
         if (sessionIndex === -1) {
           wbot.id = whatsapp.id;
           sessions.push(wbot);
+          console.log("WBot adicionado à sessão final.");
         }
 
+        console.log("Enviando presença disponível...");
         wbot.sendPresenceAvailable();
+
+        console.log("Sincronizando mensagens não lidas...");
         SyncUnreadMessagesWbot(wbot, tenantId);
+
+        console.log("RESOLVENDO WBot...");
         resolve(wbot);
       });
     } catch (err) {
-      logger.error(`initWbot error | Error: ${err}`);
+      console.error("initWbot error | Error:", err);
     }
   });
 };

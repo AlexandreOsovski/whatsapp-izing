@@ -29,7 +29,7 @@ describe("Auth", () => {
       email: "mail@test.com",
       password: "hardpassword"
     });
-
+    console.log(response);
     expect(response).toHaveProperty("token");
   });
 

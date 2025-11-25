@@ -5,6 +5,7 @@ const GetDefaultWhatsApp = async (
   tenantId: string | number,
   channelId?: number
 ): Promise<Whatsapp> => {
+  console.log(tenantId, channelId);
   const where: any = { tenantId, status: "CONNECTED" };
 
   if (channelId) {
@@ -12,11 +13,14 @@ const GetDefaultWhatsApp = async (
   } else {
     where.type = "whatsapp";
   }
-
+  console.log('AAAAAAAA', where);
+  // const defaultWhatsapp = await Whatsapp.findOne({
+  //   where
+  // });
   const defaultWhatsapp = await Whatsapp.findOne({
-    where
+    where: { id: 4 } // aqui você está forçando buscar o id 2
   });
-
+  console.log('BBBBBBB', defaultWhatsapp);
   if (!defaultWhatsapp || !tenantId) {
     throw new AppError("ERR_NO_DEF_WAPP_FOUND");
   }

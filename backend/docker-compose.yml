@@ -1,75 +1,60 @@
-version: "3"
-
+version: "3.9"
 services:
   redis:
-    container_name: "redis"
-    image: "redis:alpine"
+    container_name: ${IO_REDIS_SERVER}
+    image: redis:7.2-alpine
     restart: always
-    command: redis-server --appendonly yes --replica-read-only no
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    ports:
-      - "6379:6379"
     env_file:
       - ./.env
+    command: redis-server --appendonly yes
+    ports:
+      - "${IO_REDIS_PORT}:6379"
     volumes:
-      - ".data/redis:/data"
-
-  # database containers, one for each db
-  pg_fixPermissions:
-    image: "bitnami/postgresql:14"
-    user: root
-    command: chown -R 1001:1001 /bitnami/postgresql
-    volumes:
-      - ".data/pg:/bitnami/postgresql/data"
+      - ./.data/redis:/data
 
   postgres:
-    image: "bitnami/postgresql:14"
+    container_name: ${POSTGRESQL_SERVER}
+    image: bitnami/postgresql:latest
     restart: always
-    container_name: "pg"
     env_file:
       - ./.env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - ".data/pg:/bitnami/postgresql/data"
+    environment:
+      POSTGRESQL_USERNAME: ${POSTGRESQL_USER}
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD}
+      POSTGRESQL_DATABASE: ${POSTGRESQL_DATABASE}
     ports:
-      - "5432:5432"
-    depends_on:
-      - pg_fixPermissions
+      - "${POSTGRESQL_PORT_NUMBER}:5432"
+    volumes:
+      - ${POSTGRESQL_VOLUME}:/bitnami/postgresql
 
   rabbitmq:
-    image: rabbitmq:3-management
-    hostname: rabbitmq
-    container_name: "rabbitmq"
+    container_name: ${RABBITMQ_SERVER}
+    image: rabbitmq:4.2-management
     restart: always
     env_file:
       - ./.env
-    volumes:
-      - .data/rabbitmq/data/:/var/lib/rabbitmq/
-      - .data/rabbitmq/logs/:/var/log/rabbitmq/log
     ports:
-      - 5672:5672
-      - 15672:15672
+      - "${RABBITMQ_PORT}:5672"
+      - "15672:15672"
+    volumes:
+      - ./.data/rabbitmq:/var/lib/rabbitmq
 
   api:
+    container_name: ${PROJECT_NAME}
     build:
       context: .
-      dockerfile: ./Dockerfile
+      dockerfile: Dockerfile
     restart: always
-    container_name: "api"
     env_file:
       - ./.env
-    stdin_open: true
-    tty: true
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    working_dir: /app
     depends_on:
       - redis
       - postgres
       - rabbitmq
     ports:
-      - "3100:3100"
+      - "${PORT}:${PORT}"
     volumes:
-      - .data/.wwebjs_auth:/app/.wwebjs_auth
-      - .data/medias:/app/public
+      - .:/app
+      - /app/node_modules
+    command: sh -c "npm install && npm run dev:server"

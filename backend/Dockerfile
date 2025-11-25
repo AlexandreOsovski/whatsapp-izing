@@ -1,34 +1,36 @@
-FROM node:18-bookworm-slim as global-deps-stage
+FROM node:20-bullseye-slim
 
 WORKDIR /app
 
-RUN apt-get update \
-  && apt-get install -y wget gnupg nano ffmpeg=7:5.1.4-0+deb12u1 \
-  && wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - \
-  && sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google.list' \
-  && apt-get update \
-  && apt-get install -y google-chrome-stable fonts-ipafont-gothic fonts-wqy-zenhei fonts-thai-tlwg fonts-kacst fonts-freefont-ttf libxss1 \
-  --no-install-recommends \
-  && rm -rf /var/lib/apt/lists/* && npm install pm2@latest -g
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH="/usr/bin/chromium"
 
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD true
-ENV NODE_ENV=dev
-ENV CHROME_BIN=google-chrome-stable
+# Pacotes essenciais
+RUN apt-get update && apt-get install -y \
+  chromium \
+  chromium-driver \
+  ffmpeg \
+  python3 \
+  make \
+  g++ \
+  build-essential \
+  wget \
+  nano \
+  ca-certificates \
+  git \
+  && rm -rf /var/lib/apt/lists/*
 
-FROM global-deps-stage as develop-stage
+# Permissão geral para dev
+RUN chmod -R 777 /app
+
+# Copiar apenas o necessário para instalar dependências
 COPY package*.json ./
-RUN npm install
 
-FROM develop-stage as build-stage
-COPY . .
-RUN npm run build
+# Instalar dependências
+RUN npm install --legacy-peer-deps
 
-FROM build-stage as development-stage
-ENV NODE_ENV=development
-ENTRYPOINT ["npm", "run", "dev:server"]
+# Expor porta
+EXPOSE 3100
 
-FROM build-stage as production-stage
-ENV NODE_ENV=production
-COPY docker-entrypoint.sh .
-RUN chmod +x docker-entrypoint.sh
-ENTRYPOINT ["./docker-entrypoint.sh"]
+# Comando padrão (será sobrescrito pelo docker-compose)
+CMD ["tail", "-f", "/dev/null"]

@@ -1,21 +1,18 @@
-import { QueryInterface } from "sequelize";
+import { QueryInterface } from 'sequelize';
 
-module.exports = {
-  up: (queryInterface: QueryInterface) => {
-    return Promise.all([
-      queryInterface.addConstraint("Contacts", ["number", "tenantId"], {
-        type: "unique",
-        name: "unique_constraint_contact_number_tenant"
-      })
-    ]);
+export = {
+  up: async (queryInterface: QueryInterface) => {
+    await queryInterface.addConstraint("Contacts", {
+      fields: ["number", "tenantId"],
+      type: "unique",
+      name: "unique_constraint_contact_number_tenant",
+    });
   },
 
-  down: (queryInterface: QueryInterface) => {
-    return Promise.all([
-      queryInterface.removeConstraint(
-        "Contacts",
-        "unique_constraint_contact_number_tenant"
-      )
-    ]);
-  }
+  down: async (queryInterface: QueryInterface) => {
+    await queryInterface.removeConstraint(
+      "Contacts",
+      "unique_constraint_contact_number_tenant"
+    );
+  },
 };

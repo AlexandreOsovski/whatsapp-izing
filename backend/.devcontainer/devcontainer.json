@@ -1,0 +1,26 @@
+{
+  "name": "IZING DEV",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "api",
+  "workspaceFolder": "/app",
+  "runServices": [
+    "redis",
+    "postgres",
+    "rabbitmq",
+    "api"
+  ],
+  "postCreateCommand": "npm install --legacy-peer-deps",
+  "settings": {
+    "terminal.integrated.shell.linux": "/bin/bash"
+  },
+  "extensions": [
+    "esbenp.prettier-vscode",
+    "dbaeumer.vscode-eslint",
+    "mhutchie.git-graph",
+    "eamodio.gitlens",
+    "humao.rest-client",
+    "redhat.vscode-yaml",
+    "cweijan.dbclient-jdbc",
+    "cweijan.vscode-database-client2"
+  ]
+}
